@@ -15,6 +15,8 @@ export type RiskPriority = 'high' | 'medium' | 'low';
 
 export type RiskSource = 'wechat_group' | 'complaint_platform' | 'douyin_comment' | 'other';
 
+export type RiskFollowStatus = 'pending' | 'contacted' | 'scripted' | 'ignored';
+
 export interface RiskItem {
   id: string;
   title: string;
@@ -28,6 +30,14 @@ export interface RiskItem {
   city: string;
   carModel: string;
   suggestedAction: string;
+}
+
+export interface RiskFollowRecord {
+  riskId: string;
+  status: RiskFollowStatus;
+  statusName: string;
+  updateTime: string;
+  remark?: string;
 }
 
 export type ScriptCategory = 'safety_concern' | 'compensation' | 'parts_shortage' | 'appointment' | 'other';

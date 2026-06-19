@@ -5,7 +5,8 @@ export default defineAppConfig({
     'pages/feedback/index',
     'pages/city-select/index',
     'pages/model-select/index',
-    'pages/script-detail/index'
+    'pages/script-detail/index',
+    'pages/risk-detail/index'
   ],
   window: {
     backgroundTextStyle: 'light',

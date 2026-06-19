@@ -3,8 +3,9 @@ import { View, Text, ScrollView, Button } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro';
 import { useAppContext } from '@/context/AppContext';
 import { riskList } from '@/data/risk';
-import { RiskItem, RiskPriority, RiskSource } from '@/types';
+import { RiskItem, RiskFollowRecord } from '@/types';
 import { cn, showToast } from '@/utils';
+import { getFollowRecords } from '@/utils/riskStore';
 import RiskCard from '@/components/RiskCard';
 import EmptyState from '@/components/EmptyState';
 import styles from './index.module.scss';
@@ -23,12 +24,22 @@ const sourceFilterOptions = [
   { id: 'douyin_comment', name: '短视频' }
 ];
 
+const followFilterOptions = [
+  { id: 'all', name: '全部状态' },
+  { id: 'pending', name: '待处理' },
+  { id: 'contacted', name: '已联系' },
+  { id: 'scripted', name: '已安排话术' },
+  { id: 'ignored', name: '暂不处理' }
+];
+
 const RiskPage: React.FC = () => {
   const { selectedCity, selectedModel, hasSelectedPreferences } = useAppContext();
   const [showGuide, setShowGuide] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [activeSource, setActiveSource] = useState<string>('all');
+  const [activeFollow, setActiveFollow] = useState<string>('all');
   const [list, setList] = useState<RiskItem[]>([]);
+  const [followRecords, setFollowRecords] = useState<Record<string, RiskFollowRecord>>({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -39,15 +50,21 @@ const RiskPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, [selectedCity, selectedModel, activeFilter, activeSource]);
+  }, [selectedCity, selectedModel, activeFilter, activeSource, activeFollow]);
 
   useDidShow(() => {
     if (!hasSelectedPreferences) {
       setShowGuide(true);
+    } else {
+      const records = getFollowRecords();
+      setFollowRecords(records);
+      loadData();
     }
   });
 
   usePullDownRefresh(() => {
+    const records = getFollowRecords();
+    setFollowRecords(records);
     loadData().then(() => {
       Taro.stopPullDownRefresh();
     });
@@ -56,7 +73,10 @@ const RiskPage: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      const records = getFollowRecords();
+      setFollowRecords(records);
       
       let filteredList = [...riskList];
       
@@ -75,6 +95,14 @@ const RiskPage: React.FC = () => {
       if (activeSource !== 'all') {
         filteredList = filteredList.filter(item => item.source === activeSource);
       }
+
+      if (activeFollow !== 'all') {
+        filteredList = filteredList.filter(item => {
+          const record = records[item.id];
+          const status = record?.status || 'pending';
+          return status === activeFollow;
+        });
+      }
       
       filteredList.sort((a, b) => b.growthRate - a.growthRate);
       
@@ -82,7 +110,8 @@ const RiskPage: React.FC = () => {
       console.log('[RiskPage] 加载风险数据', { 
         count: filteredList.length, 
         city: selectedCity?.name, 
-        model: selectedModel?.name 
+        model: selectedModel?.name,
+        followStatus: activeFollow
       });
     } catch (error) {
       console.error('[RiskPage] 加载数据失败', error);
@@ -186,6 +215,18 @@ const RiskPage: React.FC = () => {
         ))}
       </View>
 
+      <View className={styles.filterRow}>
+        {followFilterOptions.map(option => (
+          <View
+            key={option.id}
+            className={cn(styles.filterItem, activeFollow === option.id && styles.active)}
+            onClick={() => setActiveFollow(option.id)}
+          >
+            <Text>{option.name}</Text>
+          </View>
+        ))}
+      </View>
+
       <View className={styles.listContainer}>
         {loading ? (
           <View className={styles.loadingMore}>
@@ -193,7 +234,7 @@ const RiskPage: React.FC = () => {
           </View>
         ) : list.length > 0 ? (
           list.map(item => (
-            <RiskCard key={item.id} data={item} />
+            <RiskCard key={item.id} data={item} followRecord={followRecords[item.id]} />
           ))
         ) : (
           <EmptyState

@@ -16,16 +16,30 @@ const tabOptions = [
 ];
 
 const statusFilterOptions = [
-  { id: 'all', name: '全部' },
+  { id: 'all', name: '全部状态' },
   { id: 'pending', name: '待处理' },
   { id: 'processing', name: '处理中' },
   { id: 'resolved', name: '已解决' }
+];
+
+const typeFilterOptions = [
+  { id: 'all', name: '全部类型' },
+  { id: 'high_frequency', name: '高频问题' },
+  { id: 'unresolved', name: '未解决案例' },
+  { id: 'customer_sentiment', name: '客户情绪' }
+];
+
+const modelFilterOptions = [
+  { id: 'all', name: '全部车型' },
+  { id: 'current', name: '当前车型' }
 ];
 
 const FeedbackPage: React.FC = () => {
   const { selectedCity, selectedModel } = useAppContext();
   const [activeTab, setActiveTab] = useState<string>('submit');
   const [activeStatusFilter, setActiveStatusFilter] = useState<string>('all');
+  const [activeTypeFilter, setActiveTypeFilter] = useState<string>('all');
+  const [activeModelFilter, setActiveModelFilter] = useState<string>('all');
   const [list, setList] = useState<FeedbackItem[]>([]);
   const [allFeedbacks, setAllFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -52,7 +66,7 @@ const FeedbackPage: React.FC = () => {
     if (initialized && activeTab === 'history') {
       filterFeedbacks();
     }
-  }, [initialized, activeTab, activeStatusFilter, selectedCity, allFeedbacks]);
+  }, [initialized, activeTab, activeStatusFilter, activeTypeFilter, activeModelFilter, selectedCity, selectedModel, allFeedbacks]);
 
   usePullDownRefresh(() => {
     const stored = getFeedbackList();
@@ -68,6 +82,14 @@ const FeedbackPage: React.FC = () => {
       filteredList = filteredList.filter(item => item.city === selectedCity.name);
     }
     
+    if (activeModelFilter === 'current' && selectedModel) {
+      filteredList = filteredList.filter(item => item.carModel === selectedModel.name);
+    }
+    
+    if (activeTypeFilter !== 'all') {
+      filteredList = filteredList.filter(item => item.type === activeTypeFilter);
+    }
+    
     if (activeStatusFilter !== 'all') {
       filteredList = filteredList.filter(item => item.status === activeStatusFilter);
     }
@@ -80,6 +102,8 @@ const FeedbackPage: React.FC = () => {
     console.log('[FeedbackPage] 过滤反馈数据', { 
       count: filteredList.length, 
       city: selectedCity?.name,
+      model: activeModelFilter === 'current' ? selectedModel?.name : 'all',
+      type: activeTypeFilter,
       status: activeStatusFilter
     });
   };
@@ -317,6 +341,34 @@ const FeedbackPage: React.FC = () => {
             ))}
           </View>
 
+          <View className={styles.filterRow}>
+            {typeFilterOptions.map(option => (
+              <View
+                key={option.id}
+                className={cn(styles.filterItem, activeTypeFilter === option.id && styles.active)}
+                onClick={() => setActiveTypeFilter(option.id)}
+              >
+                <Text>{option.name}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View className={styles.filterRow}>
+            {modelFilterOptions.map(option => (
+              <View
+                key={option.id}
+                className={cn(styles.filterItem, activeModelFilter === option.id && styles.active)}
+                onClick={() => setActiveModelFilter(option.id)}
+              >
+                <Text>
+                  {option.id === 'current' && selectedModel 
+                    ? `${selectedModel.name}` 
+                    : option.name}
+                </Text>
+              </View>
+            ))}
+          </View>
+
           <View className={styles.listContainer}>
             {loading ? (
               <View className={styles.loadingMore}>
@@ -330,7 +382,7 @@ const FeedbackPage: React.FC = () => {
               <EmptyState
                 icon="📝"
                 title="暂无反馈记录"
-                desc={selectedCity ? '当前筛选条件下没有相关记录' : '请先选择负责城市和车型'}
+                desc={selectedCity || selectedModel ? '当前筛选条件下没有相关记录，试试调整筛选条件' : '请先选择负责城市和车型'}
               />
             )}
           </View>
