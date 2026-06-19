@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, Button, usePullDownRefresh } from '@tarojs/components';
-import Taro, { useDidShow } from '@tarojs/taro';
+import { View, Text, ScrollView, Button } from '@tarojs/components';
+import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro';
 import { useAppContext } from '@/context/AppContext';
 import { riskList } from '@/data/risk';
 import { RiskItem, RiskPriority, RiskSource } from '@/types';
@@ -102,7 +102,7 @@ const RiskPage: React.FC = () => {
 
   const handleGuideConfirm = () => {
     setShowGuide(false);
-    Taro.navigateTo({ url: '/pages/city-select/index' });
+    Taro.navigateTo({ url: '/pages/city-select/index?from=guide' });
   };
 
   const stats = useMemo(() => {

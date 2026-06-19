@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, Input, usePullDownRefresh } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import { View, Text, ScrollView, Input } from '@tarojs/components';
+import Taro, { usePullDownRefresh } from '@tarojs/taro';
 import { scriptList, categoryList } from '@/data/script';
 import { ScriptItem, ScriptCategory } from '@/types';
 import { cn, showToast } from '@/utils';

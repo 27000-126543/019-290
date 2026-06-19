@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import { useAppContext } from '@/context/AppContext';
 import { cityList } from '@/data/city';
 import { City } from '@/types';
@@ -10,8 +10,11 @@ import styles from './index.module.scss';
 const hotCityIds = ['1', '2', '3', '4', '5', '8'];
 
 const CitySelectPage: React.FC = () => {
-  const { selectedCity, setSelectedCity } = useAppContext();
+  const router = useRouter();
+  const { selectedCity, selectedModel, setSelectedCity } = useAppContext();
   const [searchText, setSearchText] = useState('');
+
+  const fromGuide = router.params.from === 'guide';
 
   const filteredCities = useMemo(() => {
     if (!searchText.trim()) return cityList;
@@ -29,10 +32,14 @@ const CitySelectPage: React.FC = () => {
   const handleSelect = (city: City) => {
     setSelectedCity(city);
     showToast(`已选择 ${city.name}`, 'success');
-    console.log('[CitySelect] 选择城市', city);
+    console.log('[CitySelect] 选择城市', city, { fromGuide, hasModel: !!selectedModel });
     
     setTimeout(() => {
-      Taro.navigateBack({ delta: 1 });
+      if (fromGuide && !selectedModel) {
+        Taro.redirectTo({ url: '/pages/model-select/index?from=guide' });
+      } else {
+        Taro.navigateBack({ delta: 1 });
+      }
     }, 500);
   };
 

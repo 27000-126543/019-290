@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import { useAppContext } from '@/context/AppContext';
 import { modelList } from '@/data/model';
 import { CarModel } from '@/types';
@@ -8,9 +8,12 @@ import { cn, showToast } from '@/utils';
 import styles from './index.module.scss';
 
 const ModelSelectPage: React.FC = () => {
+  const router = useRouter();
   const { selectedModel, setSelectedModel } = useAppContext();
   const [searchText, setSearchText] = useState('');
   const [activeBrand, setActiveBrand] = useState<string>('all');
+
+  const fromGuide = router.params.from === 'guide';
 
   const brands = useMemo(() => {
     const brandSet = new Set(modelList.map(m => m.brand));
@@ -39,10 +42,14 @@ const ModelSelectPage: React.FC = () => {
   const handleSelect = (model: CarModel) => {
     setSelectedModel(model);
     showToast(`已选择 ${model.name}`, 'success');
-    console.log('[ModelSelect] 选择车型', model);
+    console.log('[ModelSelect] 选择车型', model, { fromGuide });
     
     setTimeout(() => {
-      Taro.navigateBack({ delta: 1 });
+      if (fromGuide) {
+        Taro.switchTab({ url: '/pages/risk/index' });
+      } else {
+        Taro.navigateBack({ delta: 1 });
+      }
     }, 500);
   };
 

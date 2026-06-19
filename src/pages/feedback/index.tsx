@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, Input, Textarea, Button, usePullDownRefresh } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import { View, Text, ScrollView, Input, Textarea, Button } from '@tarojs/components';
+import Taro, { usePullDownRefresh } from '@tarojs/taro';
 import { useAppContext } from '@/context/AppContext';
-import { feedbackList, feedbackTypeList, sentimentList } from '@/data/feedback';
+import { feedbackTypeList, sentimentList } from '@/data/feedback';
 import { FeedbackItem, FeedbackType, CustomerSentiment } from '@/types';
 import { cn, showToast } from '@/utils';
+import { getFeedbackList, addFeedback, initializeFeedbackStore } from '@/utils/feedbackStore';
 import FeedbackCard from '@/components/FeedbackCard';
 import EmptyState from '@/components/EmptyState';
 import styles from './index.module.scss';
@@ -26,8 +27,10 @@ const FeedbackPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('submit');
   const [activeStatusFilter, setActiveStatusFilter] = useState<string>('all');
   const [list, setList] = useState<FeedbackItem[]>([]);
+  const [allFeedbacks, setAllFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [initialized, setInitialized] = useState(false);
 
   const [formData, setFormData] = useState({
     type: '' as FeedbackType | '',
@@ -38,52 +41,47 @@ const FeedbackPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (activeTab === 'history') {
-      loadData();
+    initializeFeedbackStore();
+    const stored = getFeedbackList();
+    setAllFeedbacks(stored);
+    setInitialized(true);
+    console.log('[FeedbackPage] 初始化反馈数据', { count: stored.length });
+  }, []);
+
+  useEffect(() => {
+    if (initialized && activeTab === 'history') {
+      filterFeedbacks();
     }
-  }, [activeTab, activeStatusFilter]);
+  }, [initialized, activeTab, activeStatusFilter, selectedCity, allFeedbacks]);
 
   usePullDownRefresh(() => {
-    if (activeTab === 'history') {
-      loadData().then(() => {
-        Taro.stopPullDownRefresh();
-      });
-    } else {
-      Taro.stopPullDownRefresh();
-    }
+    const stored = getFeedbackList();
+    setAllFeedbacks(stored);
+    Taro.stopPullDownRefresh();
+    console.log('[FeedbackPage] 下拉刷新完成', { count: stored.length });
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      await new Promise(resolve => setTimeout(resolve, 300));
-      
-      let filteredList = [...feedbackList];
-      
-      if (selectedCity) {
-        filteredList = filteredList.filter(item => item.city === selectedCity.name);
-      }
-      
-      if (activeStatusFilter !== 'all') {
-        filteredList = filteredList.filter(item => item.status === activeStatusFilter);
-      }
-      
-      filteredList.sort((a, b) => 
-        new Date(b.submitTime).getTime() - new Date(a.submitTime).getTime()
-      );
-      
-      setList(filteredList);
-      console.log('[FeedbackPage] 加载反馈数据', { 
-        count: filteredList.length, 
-        city: selectedCity?.name,
-        status: activeStatusFilter
-      });
-    } catch (error) {
-      console.error('[FeedbackPage] 加载数据失败', error);
-      showToast('加载失败，请重试');
-    } finally {
-      setLoading(false);
+  const filterFeedbacks = () => {
+    let filteredList = [...allFeedbacks];
+    
+    if (selectedCity) {
+      filteredList = filteredList.filter(item => item.city === selectedCity.name);
     }
+    
+    if (activeStatusFilter !== 'all') {
+      filteredList = filteredList.filter(item => item.status === activeStatusFilter);
+    }
+    
+    filteredList.sort((a, b) => 
+      new Date(b.submitTime).getTime() - new Date(a.submitTime).getTime()
+    );
+    
+    setList(filteredList);
+    console.log('[FeedbackPage] 过滤反馈数据', { 
+      count: filteredList.length, 
+      city: selectedCity?.name,
+      status: activeStatusFilter
+    });
   };
 
   const handleTypeSelect = (type: FeedbackType) => {
@@ -141,7 +139,10 @@ const FeedbackPage: React.FC = () => {
         statusName: '待处理'
       };
 
-      console.log('[FeedbackPage] 提交反馈', newFeedback);
+      const updatedList = addFeedback(newFeedback);
+      setAllFeedbacks(updatedList);
+      
+      console.log('[FeedbackPage] 提交反馈成功', newFeedback);
       
       showToast('提交成功', 'success');
       
@@ -154,6 +155,7 @@ const FeedbackPage: React.FC = () => {
       });
       
       setActiveTab('history');
+      setActiveStatusFilter('pending');
     } catch (error) {
       console.error('[FeedbackPage] 提交失败', error);
       showToast('提交失败，请重试');
@@ -163,10 +165,10 @@ const FeedbackPage: React.FC = () => {
   };
 
   const stats = useMemo(() => {
-    const pendingCount = feedbackList.filter(item => item.status === 'pending').length;
-    const totalCount = feedbackList.length;
+    const pendingCount = allFeedbacks.filter(item => item.status === 'pending').length;
+    const totalCount = allFeedbacks.length;
     return { pendingCount, totalCount };
-  }, []);
+  }, [allFeedbacks]);
 
   return (
     <ScrollView className={styles.page} scrollY>
